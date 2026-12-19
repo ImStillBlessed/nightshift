@@ -1,0 +1,8 @@
+node_modules/
+.env
+.omega/
+state/
+state-*/
+runs-*/
+*.log.tmp
+coverage/
