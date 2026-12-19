@@ -9,6 +9,10 @@ on:
 jobs:
   test-and-analyse:
     runs-on: ubuntu-latest
+    env:
+      # Without this secret the job only runs the tests and SonarQube Cloud's Automatic Analysis
+      # analyses the push. With it (and Automatic Analysis turned off), CI analysis also uploads coverage.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,10 +21,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: mkdir -p coverage && npm run coverage
         env:
           NODE_NO_WARNINGS: "1"
-      - uses: SonarSource/sonarqube-scan-action@v5
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5.3.2
+        if: env.SONAR_TOKEN != ''

@@ -1,5 +1,5 @@
 // Every setting the crew reads, from the environment (a .env file is loaded by night.js).
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 const DEFAULT_PASS_ENV = [
   "APPDATA",
@@ -37,6 +37,17 @@ function readChoice(env, name, choices, fallback) {
   return value;
 }
 
+/** A directory the crew writes to, resolved under `base`; a value that escapes it is refused. */
+export function dirInside(base, value, name) {
+  const root = resolve(base);
+  const dir = resolve(root, value);
+  const rel = relative(root, dir);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`${name} must be a folder inside ${root}, got '${value}'`);
+  }
+  return dir;
+}
+
 export function loadConfig(env = process.env, cwd = process.cwd()) {
   const targetRepo = env.NIGHTSHIFT_TARGET_REPO;
   if (!targetRepo) throw new Error("Set NIGHTSHIFT_TARGET_REPO to the path of the repository the crew should look after.");
@@ -51,8 +62,8 @@ function buildConfig(env, cwd, targetRepo) {
   return {
     targetRepo: resolve(cwd, targetRepo),
     baseBranch: env.NIGHTSHIFT_BASE_BRANCH || "main",
-    stateDir: resolve(cwd, env.NIGHTSHIFT_STATE_DIR || "state"),
-    runsDir: resolve(cwd, env.NIGHTSHIFT_RUNS_DIR || "runs"),
+    stateDir: dirInside(cwd, env.NIGHTSHIFT_STATE_DIR || "state", "NIGHTSHIFT_STATE_DIR"),
+    runsDir: dirInside(cwd, env.NIGHTSHIFT_RUNS_DIR || "runs", "NIGHTSHIFT_RUNS_DIR"),
     model: env.NIGHTSHIFT_MODEL || "offline",
     hours: readNumber(env, "NIGHTSHIFT_HOURS", 7),
     cycleMinutes: readNumber(env, "NIGHTSHIFT_CYCLE_MINUTES", 45),

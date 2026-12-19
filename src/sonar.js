@@ -30,13 +30,30 @@ export async function openIssues(sonar, { branch, pullRequest } = {}, fetchImpl 
   }));
 }
 
-/** "1h5min" -> 65. Unknown effort counts as large, so it is never picked as safe. */
+const UNIT_MINUTES = { d: 480, h: 60, min: 1 };
+
+/** "1h5min" -> 65, read in one pass. Missing or unknown effort counts as large, so it is never picked as safe. */
 export function parseEffort(effort) {
   if (!effort) return Number.POSITIVE_INFINITY;
-  const hours = /(\d+)h/.exec(effort);
-  const minutes = /(\d+)min/.exec(effort);
-  const days = /(\d+)d/.exec(effort);
-  return (days ? Number(days[1]) * 480 : 0) + (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
+  let total = 0;
+  let digits = "";
+  let unit = "";
+  const flush = () => {
+    if (digits === "" || !Object.hasOwn(UNIT_MINUTES, unit)) total = Number.POSITIVE_INFINITY;
+    else total += Number(digits) * UNIT_MINUTES[unit];
+    digits = "";
+    unit = "";
+  };
+  for (const ch of effort) {
+    if (ch >= "0" && ch <= "9") {
+      if (unit !== "") flush();
+      digits += ch;
+    } else {
+      unit += ch;
+    }
+  }
+  flush();
+  return total;
 }
 
 /** Issues the crew may hand to Tirion unattended: small, local code smells and bugs, never security. */

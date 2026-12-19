@@ -25,7 +25,9 @@ const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)
 const linesNow = () => (existsSync(logFile) ? readFileSync(logFile, "utf8").split(/\r?\n/).length : 0);
 
 function killTree(pid) {
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
+  // A fixed path, so the kill never depends on what PATH points to.
+  const taskkill = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
+  if (process.platform === "win32") spawnSync(taskkill, ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
   else process.kill(-pid, "SIGKILL");
 }
 

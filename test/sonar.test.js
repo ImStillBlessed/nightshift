@@ -20,6 +20,9 @@ test("parseEffort reads SonarQube durations; unknown effort is never small", () 
   assert.equal(parseEffort("1h5min"), 65);
   assert.equal(parseEffort("1d"), 480);
   assert.equal(parseEffort(undefined), Number.POSITIVE_INFINITY);
+  assert.equal(parseEffort("2h"), 120);
+  assert.equal(parseEffort("5weeks"), Number.POSITIVE_INFINITY);
+  assert.equal(parseEffort("min"), Number.POSITIVE_INFINITY);
 });
 
 test("openIssues strips the project key from file paths and sends the token", async () => {

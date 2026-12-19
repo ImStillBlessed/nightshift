@@ -11,6 +11,7 @@ export function writeJsonAtomic(file, value) {
 }
 
 export function readJson(file, fallback) {
+  if (!file.endsWith(".json")) throw new Error(`refusing to read ${file}: not a .json file`);
   if (!existsSync(file)) return fallback;
   return JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 }

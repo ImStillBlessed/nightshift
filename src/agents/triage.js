@@ -29,7 +29,7 @@ function dependencyItem(vuln, deps) {
 }
 
 function auditFixItem(names) {
-  const digest = createHash("sha1").update([...names].sort().join(",")).digest("hex").slice(0, 10);
+  const digest = createHash("sha1").update([...names].sort((a, b) => a.localeCompare(b)).join(",")).digest("hex").slice(0, 10);
   return { id: `dep:audit-fix:${digest}`, kind: "audit-fix", pkg: "transitive dependencies", covers: [], advisories: [], severity: "info" };
 }
 

@@ -25,8 +25,16 @@ export async function baseRef(config) {
   return baseBranch;
 }
 
+/** Branch-safe name: lowercase letters, digits and dots, every other run of characters one dash. */
 export function slugFor(id) {
-  return id.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  let slug = "";
+  for (const ch of id.toLowerCase()) {
+    const keep = (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || ch === ".";
+    if (keep) slug += ch;
+    else if (slug !== "" && !slug.endsWith("-")) slug += "-";
+  }
+  if (slug.endsWith("-")) slug = slug.slice(0, -1);
+  return slug.slice(0, 60);
 }
 
 export function worktreePath(config, slug) {
