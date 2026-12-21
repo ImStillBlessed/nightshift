@@ -1,0 +1,47 @@
+2026-12-21 12:54:42  system    clocked in: night-2026-12-21, 7h shift until 19:54, a cycle every 45 min, target C:\Users\USER\Documents\personal\Hackathon\nightshift\nightshift-demo-shop, merge policy 'sonar', fixer 'tirion', model 'offline'
+2026-12-21 12:54:42  system    cycle 1 started
+2026-12-21 12:54:43  scout     checking origin/main @ 3539f38
+2026-12-21 12:56:15  scout     advisories: 9 high, 4 moderate, 1 critical; 6 outdated packages; 0 open SonarQube issues
+2026-12-21 12:56:15  omega     checkpoint saved: scout done (1 of 7), next triage
+2026-12-21 12:56:15  triage    4 to work on, 0 already handled, 2 need you, 3 left alone
+2026-12-21 12:56:15  triage      picked dep:next@14.1.0->14.2.35 (critical)
+2026-12-21 12:56:15  triage      picked dep:audit-fix:881e956e7d (high)
+2026-12-21 12:56:15  triage      picked dep:axios@1.6.0->1.22.0 (high)
+2026-12-21 12:56:15  triage      picked dep:lodash@4.17.20->4.18.1 (high)
+2026-12-21 12:56:15  omega     checkpoint saved: triage done (2 of 7), next fix
+2026-12-21 12:56:15  fixer     dep:next@14.1.0->14.2.35: attempt 1 of 2
+2026-12-21 13:00:33  fixer     dep:next@14.1.0->14.2.35: Tirion done: I bumped `next` from 14.1.0 to 14.2.35 in `package.json`, keeping the exact pin it already used, and the only other change is the updated `package-lock.json`; n
+2026-12-21 13:01:07  fixer     dep:next@14.1.0->14.2.35: checks passed (test, build, audit)
+2026-12-21 13:01:07  fixer     dep:next@14.1.0->14.2.35: partly fixed: next is still critical (26 advisories left, needs a major upgrade to next@16.5.3), flagged for you
+2026-12-21 13:01:07  fixer     dep:next@14.1.0->14.2.35: partly fixed: postcss is still high (4 advisories left, needs a major upgrade to next@16.5.3), flagged for you
+2026-12-21 13:01:07  fixer     dep:next@14.1.0->14.2.35: committed a0eb41c on nightshift/dep-next-14.1.0-14.2.35
+2026-12-21 13:01:07  fixer     dep:audit-fix:881e956e7d: attempt 1 of 2
+2026-12-21 13:05:52  fixer     dep:audit-fix:881e956e7d: Tirion done: I ran `npm audit fix` without `--force`, but it changed nothing: `@typescript-eslint/parser` and `@typescript-eslint/typescript-estree` are both still at 6.21.0
+2026-12-21 13:06:31  fixer     dep:audit-fix:881e956e7d: checks failed, will retry next cycle
+2026-12-21 13:06:31  fixer     dep:axios@1.6.0->1.22.0: attempt 1 of 2
+2026-12-21 13:09:54  fixer     dep:axios@1.6.0->1.22.0: Tirion done: I updated `axios` from 1.6.0 to 1.22.0 with `npm.cmd install axios@1.22.0 --save-exact`, keeping the exact version pin `package.json` already uses; only `packag
+2026-12-21 13:10:31  fixer     dep:axios@1.6.0->1.22.0: checks passed (test, build, audit)
+2026-12-21 13:10:31  fixer     dep:axios@1.6.0->1.22.0: committed 5601a83 on nightshift/dep-axios-1.6.0-1.22.0
+2026-12-21 13:10:31  fixer     dep:lodash@4.17.20->4.18.1: attempt 1 of 2
+2026-12-21 13:14:54  fixer     dep:lodash@4.17.20->4.18.1: Tirion done: The build passes now. Running `npm.cmd run build` on its own exited 0 and compiled all 6 pages. The failure being flagged is the earlier run that stopped with `
+2026-12-21 13:15:39  fixer     dep:lodash@4.17.20->4.18.1: checks passed (test, build, audit)
+2026-12-21 13:15:40  fixer     dep:lodash@4.17.20->4.18.1: committed add58c6 on nightshift/dep-lodash-4.17.20-4.18.1
+2026-12-21 13:15:40  omega     checkpoint saved: fix done (3 of 7), next verify
+2026-12-21 13:15:50  verifier  dep:next@14.1.0->14.2.35: pushed a0eb41c, PR #1 https://github.com/ImStillBlessed/nightshift-demo-shop/pull/1
+2026-12-21 13:15:50  verifier  dep:next@14.1.0->14.2.35: waiting for the SonarQube quality gate on PR #1
+2026-12-21 13:16:49  verifier  dep:next@14.1.0->14.2.35: quality gate PASSED, merged PR #1
+2026-12-21 13:16:58  verifier  dep:axios@1.6.0->1.22.0: pushed 5601a83, PR #2 https://github.com/ImStillBlessed/nightshift-demo-shop/pull/2
+2026-12-21 13:16:58  verifier  dep:axios@1.6.0->1.22.0: waiting for the SonarQube quality gate on PR #2
+2026-12-21 13:17:46  verifier  dep:axios@1.6.0->1.22.0: quality gate PASSED, merged PR #2
+2026-12-21 13:17:55  verifier  dep:lodash@4.17.20->4.18.1: pushed add58c6, PR #3 https://github.com/ImStillBlessed/nightshift-demo-shop/pull/3
+2026-12-21 13:17:55  verifier  dep:lodash@4.17.20->4.18.1: waiting for the SonarQube quality gate on PR #3
+2026-12-21 13:18:37  verifier  dep:lodash@4.17.20->4.18.1: gh pr merge failed: X Pull request ImStillBlessed/nightshift-demo-shop#3 is not mergeable: the merge commit cannot be cleanly created.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+Run the following to resolve the merge conflicts locally:
+  gh pr checkout 3 && git fetch origin main && git merge origin/main
+2026-12-21 13:18:37  omega     checkpoint saved: verify done (4 of 7), next brief
+2026-12-21 13:18:37  omega     checkpoint saved: brief done (5 of 7), next report
+2026-12-21 13:18:37  omega     checkpoint saved: report done (6 of 7), next publish
+2026-12-21 13:18:37  omega     checkpoint saved: publish done (7 of 7), next final
+2026-12-21 13:18:37  reporter  morning report updated: C:\Users\USER\Documents\personal\Hackathon\nightshift\nightshift\runs\morning-report-night-2026-12-21.md
+2026-12-21 13:18:37  system    on shift until 19:54, next cycle at 13:39

@@ -179,10 +179,11 @@ function startAttempt(ctx, item) {
     log.write("fixer", `${item.id}: picking up attempt ${item.attempts} at '${next}' (step ${STEPS.indexOf(next) + 1} of ${STEPS.length})`);
     return;
   }
-  const attempts = item.status === "fixing" ? item.attempts : item.attempts + 1;
+  // A stale item (its base moved on) is redone on the latest base without using up an attempt.
+  const attempts = ["fixing", "stale"].includes(item.status) ? item.attempts : item.attempts + 1;
   ledger.resetSteps(item.id);
   ledger.upsert(item.id, { status: "fixing", attempts, branch: `nightshift/${slugFor(item.id)}` });
-  log.write("fixer", `${item.id}: attempt ${attempts} of ${ctx.config.maxAttempts}`);
+  log.write("fixer", `${item.id}: ${item.status === "stale" ? `redoing attempt ${attempts} on the latest base` : `attempt ${attempts} of ${ctx.config.maxAttempts}`}`);
 }
 
 function finishFailed(ctx, item, step, result) {
@@ -232,7 +233,7 @@ export async function runFixer({ config, ledger, log, cycleDir, ops = realFixOps
   const outcomes = {};
   for (const id of plan.picked) {
     const status = ledger.get(id)?.status;
-    if (!["queued", "fixing", "rework"].includes(status)) {
+    if (!["queued", "fixing", "rework", "stale"].includes(status)) {
       log.write("fixer", `${id}: already ${status}, skipped`);
       continue;
     }

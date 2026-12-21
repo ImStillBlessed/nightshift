@@ -7,7 +7,7 @@
 //   node night.js --once       run (or resume) one cycle and exit
 //   node night.js --new-night  forget the current shift and start a new one
 //   node night.js --status     print the shift and ledger state
-import { existsSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "./src/config.js";
 import { WORK_STEPS, lastLogTime, resumePoint, runCycle, savedCheckpoint } from "./src/crew.js";
@@ -44,7 +44,13 @@ if (args.has("--status")) {
   process.exit(0);
 }
 
-if (!night || night.endedAt || args.has("--new-night")) night = newNight();
+if (!night || night.endedAt || args.has("--new-night")) {
+  // Cycle checkpoints belong to one night: move the last night's aside, so the new night's cycle 1
+  // never resumes the old cycle 1. The ledger stays, so finished work is still never repeated.
+  const cyclesDir = join(config.stateDir, "cycles");
+  if (night && existsSync(cyclesDir)) renameSync(cyclesDir, join(config.stateDir, `cycles-${night.nightId}-${Date.parse(night.startedAt)}`));
+  night = newNight();
+}
 const save = () => writeJsonAtomic(nightFile, night);
 save();
 

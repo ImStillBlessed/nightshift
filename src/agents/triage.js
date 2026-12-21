@@ -10,7 +10,7 @@ import { isSafeIssue } from "../sonar.js";
 import { readJson, writeJsonAtomic } from "../store.js";
 
 export const TERMINAL = new Set(["merged", "ready", "gave-up", "no-change", "superseded"]);
-const WORKABLE = new Set(["queued", "fixing", "rework"]);
+const WORKABLE = new Set(["queued", "fixing", "rework", "stale"]);
 
 const maxSeverity = (a, b) => (SEVERITY_RANK[a] >= SEVERITY_RANK[b] ? a : b);
 

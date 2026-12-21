@@ -35,7 +35,7 @@ export function buildBrief({ ledger, night, cycleDir }) {
     merged: pick("merged"),
     ready: pick("ready"),
     waiting: pick("fixed", "pr-open", "awaiting-gate"),
-    inProgress: pick("queued", "fixing", "rework"),
+    inProgress: pick("queued", "fixing", "rework", "stale"),
     gaveUp: pick("gave-up"),
     needsYou: plan.needsYou,
     leftAlone: plan.leftAlone

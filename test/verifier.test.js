@@ -5,7 +5,7 @@ import { memoryLog, newLedger, tempDir, testConfig } from "./helpers.js";
 
 const ID = "dep:axios@1.6.0->1.22.0";
 
-function fakeOps(gates) {
+function fakeOps(gates, { upToDate = true } = {}) {
   const calls = [];
   const record = (name, result) => async () => {
     calls.push(name);
@@ -20,6 +20,7 @@ function fakeOps(gates) {
       return gates.shift();
     },
     gateFeedback: async () => "new_coverage is 10",
+    upToDate: async () => (calls.push("current"), upToDate),
     merge: record("merge", { ok: true }),
     cleanup: record("cleanup")
   };
@@ -35,7 +36,7 @@ function setup(policy, attempts = 1) {
 test("sonar policy: merges only after the quality gate passes", async () => {
   const ctx = { ...setup("sonar"), ops: fakeOps([{ status: "OK", failed: [] }]) };
   assert.equal(await verifyOne(ctx, ID), "merged");
-  assert.deepEqual(ctx.ops.calls, ["push", "pr", "gate", "cleanup", "merge", "cleanup"]);
+  assert.deepEqual(ctx.ops.calls, ["push", "pr", "current", "gate", "cleanup", "merge", "cleanup"]);
   assert.equal(ctx.ledger.get(ID).pr.number, 7);
 });
 
@@ -58,7 +59,7 @@ test("sonar policy: no verdict yet waits, and the next cycle does not push again
   assert.equal(await verifyOne({ ...base, ops: first }, ID), "awaiting-gate");
   const second = fakeOps([{ status: "OK", failed: [] }]);
   assert.equal(await verifyOne({ ...base, ops: second }, ID), "merged");
-  assert.deepEqual(second.calls.slice(0, 1), ["gate"]);
+  assert.deepEqual(second.calls.slice(0, 2), ["current", "gate"], "no second push");
 });
 
 test("branch and pr policies never merge", async () => {
@@ -68,4 +69,13 @@ test("branch and pr policies never merge", async () => {
   const pr = { ...setup("pr"), ops: fakeOps([]) };
   assert.equal(await verifyOne(pr, ID), "ready");
   assert.deepEqual(pr.ops.calls, ["push", "pr", "cleanup"]);
+});
+
+test("sonar policy: a branch made from an older main is never merged as it is; it is redone on the latest main", async () => {
+  const ctx = { ...setup("sonar"), ops: fakeOps([{ status: "OK", failed: [] }], { upToDate: false }) };
+  assert.equal(await verifyOne(ctx, ID), "stale");
+  assert.deepEqual(ctx.ops.calls, ["push", "pr", "current"], "no gate wait and no merge");
+  const item = ctx.ledger.get(ID);
+  assert.equal(item.status, "stale");
+  assert.match(item.feedback, /moved on/);
 });

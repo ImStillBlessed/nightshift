@@ -92,3 +92,13 @@ test("the audit check fails a fix that is incomplete, and flags a partial one in
   const clean = auditAfterFix({ vulnerabilities: {} }, ITEM, "moderate");
   assert.deepEqual(clean, { fixable: [], stillVulnerable: [] });
 });
+
+test("a stale item is redone from a fresh worktree without using up an attempt", async () => {
+  const ctx = { ...setup(), ops: fakeOps() };
+  ctx.ledger.upsert(ITEM.id, { status: "stale", attempts: 1, steps: { prepare: { ok: true }, push: { ok: true } } });
+  assert.equal(await fixOne(ctx, ITEM.id), "fixed");
+  assert.deepEqual(ctx.ops.calls, ["prepare", "install", "fix", "checks", "commit"], "every step runs again");
+  const item = ctx.ledger.get(ITEM.id);
+  assert.equal(item.attempts, 1);
+  assert.equal(item.steps.push, undefined, "the old push is forgotten, so the new commit is pushed");
+});

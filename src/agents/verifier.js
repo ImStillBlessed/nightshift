@@ -4,8 +4,11 @@
 //   sonar policy  -> push, open a pull request, wait for the SonarQube quality gate on that exact
 //                    commit, merge only when it passes; a failed gate goes back to the fixer with
 //                    SonarQube's findings as feedback
+//   a branch made from an older base (another fix was merged since) is never merged as it is: it
+//   goes back to the fixer as 'stale' and is redone on the latest base, so every merge was tested
+//   on exactly what it lands on
 import { run, tail } from "../exec.js";
-import { git, removeWorktree } from "../git.js";
+import { baseRef, git, removeWorktree } from "../git.js";
 import { openIssues, pullRequestGate } from "../sonar.js";
 
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
@@ -61,6 +64,11 @@ export function realVerifyOps(config) {
       await gh(config.targetRepo, ["pr", "merge", String(item.pr.number), "--squash", "--delete-branch"]);
       return { ok: true };
     },
+    async upToDate(item) {
+      const ref = await baseRef(config);
+      const result = await run("git", ["merge-base", "--is-ancestor", ref, item.sha], { cwd: config.targetRepo });
+      return result.code === 0;
+    },
     cleanup: (item) => (item.worktree ? removeWorktree(config, item.worktree) : undefined)
   };
 }
@@ -83,6 +91,15 @@ async function settle(ctx, id, status, note) {
 async function gate(ctx, id) {
   const { ledger, log, ops, config } = ctx;
   const item = ledger.get(id);
+  if (!(await ops.upToDate(item))) {
+    ledger.upsert(id, {
+      status: "stale",
+      feedback: `${config.baseBranch} has moved on since this branch was made (another fix was merged). This is a fresh worktree from the latest ${config.baseBranch}: make the same change again here.`,
+      note: `${config.baseBranch} moved on; PR #${item.pr.number} will be redone on the latest ${config.baseBranch}`
+    });
+    log.write("verifier", `${id}: ${config.baseBranch} moved on since this branch was made, so PR #${item.pr.number} is not merged as it is; sent back to be redone on the latest ${config.baseBranch}`);
+    return "stale";
+  }
   log.write("verifier", `${id}: waiting for the SonarQube quality gate on PR #${item.pr.number}`);
   const result = await ops.waitForGate(item);
   if (!result) {
