@@ -80,6 +80,7 @@ The important settings, all in [.env.example](.env.example):
 ### Files it writes
 
 - `runs/night-YYYY-MM-DD.log` and `.jsonl`: a timestamped line for every step of every agent (commit these for the 6-hour evidence).
+  Only `runs/` holds real shift logs. The `runs-*/` folders from setup and dry runs are git-ignored and are not evidence.
 - `runs/morning-report-night-YYYY-MM-DD.md`: the morning report, updated after every cycle.
 - `state/`: checkpoints, the ledger, Tirion's prompts and answers per attempt, and worktrees. It's git-ignored.
 
@@ -93,6 +94,16 @@ and `lib/shipping.mjs`. On it the crew updates `next` → 14.2.35, `axios` → 1
 4.18.1, flags `eslint` / `eslint-config-next` (fixes need a major upgrade) for a human, and leaves
 `clsx`, `react` and `react-dom` alone (old, but no advisory).
 
+`next` 14.2.35 is the last 14.x release and still has advisories that are only fixed in 15.5.x.
+The crew merges the 14.2.35 update (it closes the critical middleware bypass) but reports it as a
+**partial fix**: the morning report says `next` is still vulnerable and puts the major upgrade
+under *Needs you*, instead of counting it as done.
+
+The deliberate code smells in `lib/cart.mjs` and `lib/shipping.mjs` are not flagged by SonarQube
+Cloud's current *Sonar way* profile (the demo project shows 0 issues on `main`), so on this target
+the SonarQube side of the crew works through the pull request quality gate rather than through
+tech-debt items.
+
 To point the crew at a real app, change `NIGHTSHIFT_TARGET_REPO`. No code changes.
 
 ## SonarQube
@@ -105,6 +116,14 @@ To point the crew at a real app, change `NIGHTSHIFT_TARGET_REPO`. No code change
 
 ## Tools used
 
-Built with **Tirion** (Sonar's coding agent), and the crew runs on **Omega**
-(`@future-agi/omega-core`: workflows, checkpoints, the subagent runner, the sandbox and an agent
-step). No other AI coding tools were used.
+Built with **Tirion** (Sonar's coding agent), the main coding tool for this project, and the crew
+runs on **Omega** (`@future-agi/omega-core`: workflows, checkpoints, the subagent runner, the
+sandbox and an agent step).
+
+Other AI tools used: **Claude Code** (Anthropic), for research on the hackathon rules, reviewing
+the code, and a few fixes before the overnight run (the honest partial-fix audit check, the
+SonarQube path-traversal findings, the licence and setup).
+
+## Licence
+
+Apache-2.0, see [LICENSE](LICENSE).

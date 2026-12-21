@@ -43,3 +43,11 @@ test("publishReport writes runs/ and posts to the webhook", async () => {
   assert.equal(result.posted, true);
   assert.equal(posts[0].body.content, "Good morning.");
 });
+
+test("a partial fix is reported as partial, and the package that is still vulnerable goes under Needs you", () => {
+  const still = { name: "next", severity: "critical", advisories: 39, fix: "needs a major upgrade to next@15.5.31" };
+  const report = renderReport({ ...brief, merged: [{ ...brief.merged[0], stillVulnerable: [still] }] });
+  assert.match(report, /1 fix done \(1 only partly: the package is still vulnerable\)/);
+  assert.match(report, /### Needs you\n- next is still critical after next 14\.1\.0 -> 14\.2\.35: 39 advisories left, needs a major upgrade to next@15\.5\.31/);
+  assert.match(report, /next 14\.1\.0 -> 14\.2\.35 \(critical, 2 advisories\) \(partial fix\) - https/);
+});

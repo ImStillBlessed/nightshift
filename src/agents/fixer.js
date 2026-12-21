@@ -86,12 +86,38 @@ async function offlineFix(item) {
   return { ok, summary: `npm ${args.join(" ")} exited ${result.code}` };
 }
 
+const UNATTENDED_FIX = new Set(["update", "audit-fix"]);
+
+/**
+ * What npm audit still reports, after the fix, for the packages this item covers. `fixable` could
+ * still be fixed within the major version, so the fix is incomplete and fails the check.
+ * `stillVulnerable` needs a major upgrade or has no fix yet: the update stands, but the report says
+ * the package is still vulnerable, so a partial fix is never reported as a full one.
+ */
+export function auditAfterFix(audit, item, minSeverity) {
+  const left = summarizeAudit(audit).filter((v) => item.covers.includes(v.name) && SEVERITY_RANK[v.severity] >= SEVERITY_RANK[minSeverity]);
+  const fixable = left.filter((v) => UNATTENDED_FIX.has(v.fix.kind));
+  const stillVulnerable = left
+    .filter((v) => !UNATTENDED_FIX.has(v.fix.kind))
+    .map((v) => ({
+      name: v.name,
+      severity: v.severity,
+      advisories: v.advisories.length,
+      fix: v.fix.kind === "major" ? `needs a major upgrade to ${v.fix.pkg}@${v.fix.version}` : "no fixed version published yet"
+    }));
+  return { fixable, stillVulnerable };
+}
+
 async function remainingAdvisories(config, item) {
   const audit = await run("npm", ["audit", "--json"], { cwd: item.worktree, timeoutMs: 5 * 60_000 });
-  const vulns = summarizeAudit(JSON.parse(audit.stdout || "{}"));
-  return vulns.filter(
-    (v) => item.covers.includes(v.name) && SEVERITY_RANK[v.severity] >= SEVERITY_RANK[config.minSeverity] && ["update", "audit-fix"].includes(v.fix.kind)
-  );
+  return auditAfterFix(JSON.parse(audit.stdout || "{}"), item, config.minSeverity);
+}
+
+function auditCheck({ fixable, stillVulnerable }) {
+  const parts = [];
+  if (fixable.length) parts.push(`still vulnerable: ${fixable.map((v) => v.name).join(", ")}`);
+  if (stillVulnerable.length) parts.push(`partly fixed, still vulnerable: ${stillVulnerable.map((v) => `${v.name} (${v.severity}, ${v.fix})`).join(", ")}`);
+  return { name: "audit", ok: fixable.length === 0, output: parts.join("; ") || "advisories fixed" };
 }
 
 async function runChecks(config, item) {
@@ -101,12 +127,14 @@ async function runChecks(config, item) {
     const result = await run("npm", ["run", name], { cwd: item.worktree, timeoutMs: 20 * 60_000 });
     results.push({ name, ok: result.ok, output: tail(`${result.stdout}\n${result.stderr}`, 15) });
   }
+  let stillVulnerable = [];
   if (item.kind !== "sonar") {
-    const left = await remainingAdvisories(config, item);
-    results.push({ name: "audit", ok: left.length === 0, output: left.length ? `still vulnerable: ${left.map((v) => v.name).join(", ")}` : "advisories fixed" });
+    const audit = await remainingAdvisories(config, item);
+    stillVulnerable = audit.stillVulnerable;
+    results.push(auditCheck(audit));
   }
   const summary = results.map((r) => `${r.ok ? "passed" : "FAILED"}: ${r.name}`).join(", ");
-  return { ok: results.every((r) => r.ok), results, summary };
+  return { ok: results.every((r) => r.ok), results, summary, stillVulnerable };
 }
 
 function commitMessage(item) {
@@ -181,7 +209,12 @@ export async function fixOne(ctx, id) {
       return "no-change";
     }
     if (step === "fix") log.write("fixer", `${id}: ${ctx.config.fixer === "tirion" ? "Tirion" : "offline fixer"} done: ${String(result.summary).split("\n")[0].slice(0, 160)}`);
-    if (step === "checks") log.write("fixer", `${id}: checks passed (${result.results.map((r) => r.name).join(", ") || "none"})`);
+    if (step === "checks") {
+      log.write("fixer", `${id}: checks passed (${result.results.map((r) => r.name).join(", ") || "none"})`);
+      const still = result.stillVulnerable ?? [];
+      ledger.upsert(id, { stillVulnerable: still });
+      for (const v of still) log.write("fixer", `${id}: partly fixed: ${v.name} is still ${v.severity} (${v.advisories} advisories left, ${v.fix}), flagged for you`);
+    }
   }
   const sha = ledger.get(id).steps.commit.sha;
   if (!sha) {

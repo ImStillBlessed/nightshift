@@ -15,6 +15,9 @@ export function describe(item) {
   return `${item.pkg} ${item.from} -> ${item.to} (${detail})`;
 }
 
+/** A fix that left the package vulnerable (the rest needs a major upgrade) is a partial fix. */
+const partial = (item) => (item.stillVulnerable?.length ?? 0) > 0;
+
 const link = (item) => (item.pr?.url ? ` - ${item.pr.url}` : item.branch ? ` - branch \`${item.branch}\`` : "");
 
 export function buildBrief({ ledger, night, cycleDir }) {
@@ -44,20 +47,27 @@ function section(title, lines) {
 }
 
 export function renderReport(brief) {
-  const items = (list) => list.map((item) => `- ${describe(item)}${link(item)}`);
+  const items = (list) => list.map((item) => `- ${describe(item)}${partial(item) ? " (partial fix)" : ""}${link(item)}`);
+  const done = [...brief.merged, ...brief.ready, ...brief.waiting];
+  const stillVulnerable = done.filter(partial).flatMap((item) =>
+    item.stillVulnerable.map((v) => `- ${v.name} is still ${v.severity} after ${describe(item).split(" (")[0]}: ${v.advisories} advisor${v.advisories === 1 ? "y" : "ies"} left, ${v.fix}`)
+  );
   const restarts = brief.restarts.map(
     (r) => `- ${time(r.stoppedAt)}: the process stopped during cycle ${r.cycle}. ${time(r.resumedAt)}: picked up again from step ${r.step} of ${r.of} (${r.stepId}), finished work was not repeated.`
   );
   const gaveUp = brief.gaveUp.map((item) => `- ${describe(item)}${link(item)}: ${item.note ?? ""}`);
   const needsYou = brief.needsYou.map((n) => `- ${n.pkg}: ${n.reason} (${n.severity}, covers ${n.covers.join(", ")})`);
-  const total = brief.merged.length + brief.ready.length;
+  const finished = [...brief.merged, ...brief.ready];
+  const total = finished.length;
+  const partCount = finished.filter(partial).length;
+  const partText = partCount ? ` (${partCount} only partly: the package is still vulnerable)` : "";
   return [
     `## Good morning. Here is what the Night Shift did (${brief.nightId})`,
     "",
-    `${brief.cycles} cycle${brief.cycles === 1 ? "" : "s"} since ${time(brief.startedAt)}. ${total} fix${total === 1 ? "" : "es"} done. ` +
+    `${brief.cycles} cycle${brief.cycles === 1 ? "" : "s"} since ${time(brief.startedAt)}. ${total} fix${total === 1 ? "" : "es"} done${partText}. ` +
       `At the start of the last cycle npm audit reported ${brief.vulnerablePackages} vulnerable packages on the base branch. ${brief.sonarNote}.`,
     "",
-    ...section("Needs you", [...needsYou, ...gaveUp, ...items(brief.ready).map((line) => `${line} (review and merge)`)]),
+    ...section("Needs you", [...stillVulnerable, ...needsYou, ...gaveUp, ...items(brief.ready).map((line) => `${line} (review and merge)`)]),
     ...section("Fixed and merged (SonarQube quality gate passed)", items(brief.merged)),
     ...section("Waiting on SonarQube", items(brief.waiting)),
     ...section("Still in progress", items(brief.inProgress)),

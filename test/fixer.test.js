@@ -76,3 +76,19 @@ test("the Tirion prompt names the update, the advisories and the rules", () => {
   const sonarPrompt = fixPrompt({ kind: "sonar", issue: { type: "CODE_SMELL", severity: "MINOR", rule: "js:S1481", file: "lib/cart.mjs", line: 9, message: "Remove unused" } });
   assert.match(sonarPrompt, /code smell \(MINOR, rule js:S1481\) in lib\/cart\.mjs at line 9/);
 });
+
+test("the audit check fails a fix that is incomplete, and flags a partial one instead of calling it fixed", async () => {
+  const { auditAfterFix } = await import("../src/agents/fixer.js");
+  const advisory = { title: "Cache poisoning", severity: "high", url: "https://github.com/advisories/GHSA-x" };
+  const audit = (fixAvailable) => ({ vulnerabilities: { next: { name: "next", severity: "critical", isDirect: true, range: "<15.5.31", via: [advisory, advisory], fixAvailable } } });
+
+  const partial = auditAfterFix(audit({ name: "next", version: "15.5.31", isSemVerMajor: true }), ITEM, "moderate");
+  assert.deepEqual(partial.fixable, []);
+  assert.deepEqual(partial.stillVulnerable, [{ name: "next", severity: "critical", advisories: 2, fix: "needs a major upgrade to next@15.5.31" }]);
+
+  const incomplete = auditAfterFix(audit({ name: "next", version: "14.2.40", isSemVerMajor: false }), ITEM, "moderate");
+  assert.equal(incomplete.fixable.length, 1);
+
+  const clean = auditAfterFix({ vulnerabilities: {} }, ITEM, "moderate");
+  assert.deepEqual(clean, { fixable: [], stillVulnerable: [] });
+});
